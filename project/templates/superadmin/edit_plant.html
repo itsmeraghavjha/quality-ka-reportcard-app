@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Edit Plant{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    {# 
+      FIX: Create the 'form_title' variable using 'set' before including the form.
+      Both 'form_title' and 'plant' (from the route) will now be available 
+      in the included template's context.
+    #}
+    {% set form_title = 'Edit Plant: ' ~ plant.name %}
+    {% include 'superadmin/plant_form.html' %}
+</div>
+{% endblock %}
