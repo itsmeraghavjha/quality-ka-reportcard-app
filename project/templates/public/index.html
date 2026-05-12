@@ -140,24 +140,165 @@
     </div>
 </section>
 
-<section x-data="{ tab: 'quality' }" class="py-12 md:py-16">
-    
+<section class="py-12 md:py-16">
     <div class="max-w-5xl mx-auto px-4">
         <div class="text-center mb-10">
             <h2 class="text-2xl sm:text-3xl font-bold text-gray-800">Our Commitment to Purity</h2>
             <p class="text-gray-600 mt-2 max-w-2xl mx-auto">We believe in complete transparency. Learn more about the rigorous tests we conduct.</p>
         </div>
-        
-        <div class="flex justify-center border-b border-gray-200 mb-8">
-            <button @click="tab = 'quality'" :class="{ 'border-heritage-green text-heritage-green': tab === 'quality', 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300': tab !== 'quality' }" class="py-4 px-4 sm:px-6 block font-medium text-center border-b-2 transition-colors text-sm sm:text-base">
-                Quality & Safety
-            </button>
-            <button @click="tab = 'adulteration'" :class="{ 'border-heritage-green text-heritage-green': tab === 'adulteration', 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300': tab !== 'adulteration' }" class="py-4 px-4 sm:px-6 block font-medium text-center border-b-2 transition-colors text-sm sm:text-base">
-                Adulteration
-            </button>
+
+        {% if has_category_content %}
+<div x-data="{
+    activeCategory: '{{ categories | selectattr('awareness_items') | first | attr('name') }}',
+    activeTab: 'quality_safety'
+}">
+
+    {# ── Outer pill tabs: Milk / Curd / etc ── #}
+    <div class="flex justify-center flex-wrap gap-2 mb-8">
+        {% for cat in categories %}
+        {% if cat.awareness_items %}
+        <button
+            @click="activeCategory = '{{ cat.name }}'; activeTab = 'quality_safety'"
+            :class="activeCategory === '{{ cat.name }}'
+                ? 'bg-heritage-green text-white shadow-md scale-105'
+                : 'bg-white text-gray-600 border border-gray-200 hover:border-heritage-green hover:text-heritage-green'"
+            class="px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200">
+            {{ cat.name }}
+        </button>
+        {% endif %}
+        {% endfor %}
+    </div>
+
+    {% for cat in categories %}
+    {% if cat.awareness_items %}
+    <div x-show="activeCategory === '{{ cat.name }}'"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0 translate-y-2"
+         x-transition:enter-end="opacity-100 translate-y-0">
+
+        {# ── Inner toggle: Quality & Safety / Adulteration ── #}
+        <div class="flex justify-center mb-8">
+            <div class="inline-flex bg-gray-100 rounded-xl p-1 gap-1">
+                <button
+                    @click="activeTab = 'quality_safety'"
+                    :class="activeTab === 'quality_safety'
+                        ? 'bg-white text-heritage-green shadow-sm font-semibold'
+                        : 'text-gray-500 hover:text-gray-700'"
+                    class="px-5 py-2 rounded-lg text-sm transition-all duration-200">
+                    ✅ Quality &amp; Safety
+                </button>
+                <button
+                    @click="activeTab = 'adulteration'"
+                    :class="activeTab === 'adulteration'
+                        ? 'bg-white text-orange-600 shadow-sm font-semibold'
+                        : 'text-gray-500 hover:text-gray-700'"
+                    class="px-5 py-2 rounded-lg text-sm transition-all duration-200">
+                    🔍 Adulteration
+                </button>
+            </div>
         </div>
 
-        <div class="transition-all">
+        {% set qs_items = cat.awareness_items
+            | selectattr('tab', 'equalto', 'quality_safety')
+            | sort(attribute='order') | list %}
+        {% set ad_items = cat.awareness_items
+            | selectattr('tab', 'equalto', 'adulteration')
+            | sort(attribute='order') | list %}
+
+        <div x-show="activeTab === 'quality_safety'"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100">
+    {% if qs_items %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for item in qs_items %}
+        <div class="bg-white p-6 rounded-xl border border-gray-100 shadow-sm
+                    hover:shadow-lg hover:-translate-y-1 transition-all duration-200">
+            <h3 class="font-semibold text-base text-gray-800 leading-snug mb-3">{{ item.test }}</h3>
+            <p class="text-sm text-gray-600 mb-2">
+                <span class="font-semibold text-gray-700">Purpose: </span>{{ item.purpose }}
+            </p>
+            <p class="text-sm text-gray-600">
+                <span class="font-semibold text-gray-700">Significance: </span>{{ item.significance }}
+            </p>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="flex flex-col items-center justify-center py-16 px-4 text-center">
+        <div class="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mb-4">
+            <svg class="w-8 h-8 text-heritage-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-800 mb-2">Certified Quality Assured</h3>
+        <p class="text-gray-500 text-sm max-w-sm">
+            Quality for this product is verified through our FSSAI-certified plant process and proprietary standards — individual parameter testing is not separately applicable.
+        </p>
+    </div>
+    {% endif %}
+</div>
+     
+
+        <div x-show="activeTab === 'adulteration'"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100">
+    {% if ad_items %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for item in ad_items %}
+        <div class="bg-white p-6 rounded-xl border border-gray-100 shadow-sm
+                    hover:shadow-lg hover:-translate-y-1 transition-all duration-200">
+            <h3 class="font-semibold text-base text-gray-800 leading-snug mb-3">{{ item.test }}</h3>
+            <p class="text-sm text-gray-600 mb-2">
+                <span class="font-semibold text-gray-700">Purpose: </span>{{ item.purpose }}
+            </p>
+            <p class="text-sm text-gray-600">
+                <span class="font-semibold text-gray-700">Significance: </span>{{ item.significance }}
+            </p>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="flex flex-col items-center justify-center py-16 px-4 text-center">
+        <div class="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mb-4">
+            <svg class="w-8 h-8 text-heritage-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M20.618 5.984A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-800 mb-2">100% Pure — No Adulteration Possible</h3>
+        <p class="text-gray-500 text-sm max-w-sm">
+            This product's manufacturing process and closed supply chain make external adulteration impossible. Purity is built in, not just tested for.
+        </p>
+        <div class="mt-5 inline-flex items-center gap-2 bg-green-50 border border-green-200
+                    text-heritage-green text-xs font-semibold px-4 py-2 rounded-full">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+            </svg>
+            Verified by Heritage Quality Team
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
+
+        {% else %}
+        {# --- Fallback: no categories in DB yet, show hardcoded data --- #}
+        <div x-data="{ tab: 'quality' }">
+            <div class="flex justify-center border-b border-gray-200 mb-8">
+                <button @click="tab = 'quality'" :class="{ 'border-heritage-green text-heritage-green': tab === 'quality', 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300': tab !== 'quality' }" class="py-4 px-6 block font-medium border-b-2 transition-colors text-sm sm:text-base">
+                    Quality & Safety
+                </button>
+                <button @click="tab = 'adulteration'" :class="{ 'border-heritage-green text-heritage-green': tab === 'adulteration', 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300': tab !== 'adulteration' }" class="py-4 px-6 block font-medium border-b-2 transition-colors text-sm sm:text-base">
+                    Adulteration
+                </button>
+            </div>
             <div x-show="tab === 'quality'" x-cloak class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {% for item in awareness_data.quality_safety %}
                 <div class="bg-white p-6 rounded-lg shadow-md hover:shadow-xl hover:-translate-y-1 transition-all">
@@ -177,6 +318,8 @@
                 {% endfor %}
             </div>
         </div>
+        {% endif %}
+
     </div>
 </section>
 {% endblock %}

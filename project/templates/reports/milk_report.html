@@ -181,10 +181,14 @@
             </tbody>
         </table>
         <div class="intro-text-box">
-            <p class="intro-text">
-                Each batch of milk is rigorously tested to ensure purity, safety, and nutrition. From arrival to dispatch, it’s screened for key quality markers like fat, protein, microbial safety &amp; adulterants. With advanced technology and expert care, only milk that meets the highest standards reaches your home.
-            </p>
-        </div>
+    <p class="intro-text">
+        {% if report.product.category and report.product.category.intro_text %}
+            {{ report.product.category.intro_text }}
+        {% else %}
+            Each batch of milk is rigorously tested to ensure purity, safety, and nutrition. From arrival to dispatch, it's screened for key quality markers like fat, protein, microbial safety &amp; adulterants. With advanced technology and expert care, only milk that meets the highest standards reaches your home.
+        {% endif %}
+    </p>
+</div>
 
         <table class="info-table">
             <tr>

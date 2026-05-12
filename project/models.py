@@ -4,6 +4,24 @@ from datetime import datetime
 from . import db
 from sqlalchemy import UniqueConstraint
 
+class ProductCategory(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), unique=True, nullable=False)
+    intro_text = db.Column(db.Text, nullable=True)
+    rank = db.Column(db.Integer, nullable=True, default=0)  # ← ADD THIS
+    products = db.relationship('Product', backref='category', lazy=True)
+    awareness_items = db.relationship('CategoryAwarenessItem', backref='category',
+                                      lazy=True, cascade="all, delete-orphan")
+
+class CategoryAwarenessItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    category_id = db.Column(db.Integer, db.ForeignKey('product_category.id'), nullable=False)
+    tab = db.Column(db.String(50), nullable=False)  # 'quality_safety' or 'adulteration'
+    test = db.Column(db.String(200), nullable=False)
+    purpose = db.Column(db.Text, nullable=False)
+    significance = db.Column(db.Text, nullable=False)
+    order = db.Column(db.Integer, nullable=False, default=0)
+
 
 
 # This table just holds the two foreign keys, linking the other tables.
@@ -35,6 +53,7 @@ class Product(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     sku = db.Column(db.String(50), unique=True, nullable=False)
+    category_id = db.Column(db.Integer, db.ForeignKey('product_category.id'), nullable=True)
     templates = db.relationship('ReportTemplate', backref='product', lazy=True, cascade="all, delete-orphan")
     plants = db.relationship('Plant', secondary=plant_product_association,
                              back_populates='products', lazy='dynamic')

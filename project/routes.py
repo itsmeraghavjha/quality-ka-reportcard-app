@@ -12,7 +12,8 @@ from functools import wraps
 from . import db
 # Import AnalyticsEvent and sqlalchemy.func
 from .models import (Product, QualityReport, ReportTemplate, User, Plant, 
-                     ReportResult, ParameterMaster, AnalyticsEvent)
+                     ReportResult, ParameterMaster, AnalyticsEvent,
+                     ProductCategory, CategoryAwarenessItem)
 from sqlalchemy import func
 from .data import AWARENESS_DATA
 from .utils import generate_report_pdf
@@ -105,7 +106,13 @@ def index():
         error = "No report found. Please check the batch code and try again."
         return render_template('public/index.html', awareness_data=AWARENESS_DATA, error=error)
 
-    return render_template('public/index.html', awareness_data=AWARENESS_DATA)
+    categories = ProductCategory.query.order_by(
+        ProductCategory.rank.asc().nullslast(),
+        ProductCategory.name
+    ).all()
+    has_category_content = any(c.awareness_items for c in categories)
+    return render_template('public/index.html', awareness_data=AWARENESS_DATA, 
+                        categories=categories, has_category_content=has_category_content)
 
 
 @bp.route('/download/report/<int:report_id>')
@@ -319,6 +326,10 @@ def superadmin_dashboard():
     products = Product.query.all()
     plants = Plant.query.all()
     master_parameters = ParameterMaster.query.order_by(ParameterMaster.name).all()
+    categories = ProductCategory.query.order_by(
+        ProductCategory.rank.asc().nullslast(),
+        ProductCategory.name
+    ).all()
     all_reports = QualityReport.query.order_by(QualityReport.created_at.desc()).all()
 
     # 2. Internal Counts (Your request)
@@ -382,12 +393,15 @@ def superadmin_dashboard():
     
 
     return render_template('superadmin/dashboard.html', 
-                           qa_users=qa_users, 
-                           products=products, 
-                           plants=plants,
-                           master_parameters=master_parameters,
-                           all_reports=all_reports,
-                           analytics_data=analytics_data) 
+                       qa_users=qa_users, 
+                       products=products, 
+                       plants=plants,
+                       master_parameters=master_parameters,
+                       all_reports=all_reports,
+                       analytics_data=analytics_data,
+                       categories=categories)
+
+
 
 @bp.route('/superadmin/users/new', methods=['GET', 'POST'])
 @login_required
@@ -732,6 +746,8 @@ def edit_product(product_id):
     if request.method == 'POST':
         product.name = request.form.get('product_name')
         product.sku = request.form.get('product_sku')
+        category_id = request.form.get('category_id')
+        product.category_id = int(category_id) if category_id else None
         
         selected_plant_ids = request.form.getlist('plants', type=int)
         selected_plants = Plant.query.filter(Plant.id.in_(selected_plant_ids)).all()
@@ -747,7 +763,11 @@ def edit_product(product_id):
 
     all_plants = Plant.query.order_by(Plant.name).all()
     
-    return render_template('superadmin/edit_product.html', product=product, all_plants=all_plants)
+    categories = ProductCategory.query.order_by(
+        ProductCategory.rank.asc().nullslast(),
+        ProductCategory.name
+    ).all()
+    return render_template('superadmin/edit_product.html', product=product, all_plants=all_plants, categories=categories)
 
 
 @bp.route('/superadmin/plants/edit/<int:plant_id>', methods=['GET', 'POST'])
@@ -767,3 +787,149 @@ def edit_plant(plant_id):
         return redirect(url_for('main.superadmin_dashboard', tab='plants'))
 
     return render_template('superadmin/edit_plant.html', plant=plant)
+
+
+
+
+
+
+
+
+
+# --- CATEGORY ROUTES ---
+
+@bp.route('/superadmin/categories/new', methods=['POST'])
+@login_required
+@superadmin_required
+def new_category():
+    name = request.form.get('name', '').strip()
+    intro_text = request.form.get('intro_text', '').strip()
+    if not name:
+        flash('Category name is required.', 'danger')
+        return redirect(url_for('main.superadmin_dashboard', tab='categories'))
+    if ProductCategory.query.filter_by(name=name).first():
+        flash(f'Category "{name}" already exists.', 'danger')
+        return redirect(url_for('main.superadmin_dashboard', tab='categories'))
+    category = ProductCategory(name=name, intro_text=intro_text)
+    db.session.add(category)
+    db.session.commit()
+    flash(f'Category "{name}" created successfully!', 'success')
+    return redirect(url_for('main.superadmin_dashboard', tab='categories'))
+
+
+@bp.route('/superadmin/categories/delete/<int:category_id>', methods=['POST'])
+@login_required
+@superadmin_required
+def delete_category(category_id):
+    category = ProductCategory.query.get_or_404(category_id)
+    # Unlink products before deleting
+    for product in category.products:
+        product.category_id = None
+    db.session.delete(category)
+    db.session.commit()
+    flash(f'Category "{category.name}" deleted.', 'success')
+    return redirect(url_for('main.superadmin_dashboard', tab='categories'))
+
+
+@bp.route('/superadmin/categories/awareness/add/<int:category_id>', methods=['POST'])
+@login_required
+@superadmin_required
+def add_awareness_item(category_id):
+    ProductCategory.query.get_or_404(category_id)
+    try:
+        item = CategoryAwarenessItem(
+            category_id=category_id,
+            tab=request.form.get('tab'),
+            test=request.form.get('test'),
+            purpose=request.form.get('purpose'),
+            significance=request.form.get('significance'),
+            order=int(request.form.get('order', 0))
+        )
+        db.session.add(item)
+        db.session.commit()
+        return jsonify({'success': True, 'id': item.id})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@bp.route('/superadmin/categories/awareness/delete/<int:item_id>', methods=['POST'])
+@login_required
+@superadmin_required
+def delete_awareness_item(item_id):
+    item = CategoryAwarenessItem.query.get_or_404(item_id)
+    db.session.delete(item)
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+@bp.route('/api/categories/<int:category_id>/awareness')
+@login_required
+@superadmin_required
+def get_awareness_items(category_id):
+    items = CategoryAwarenessItem.query.filter_by(category_id=category_id).order_by(CategoryAwarenessItem.tab, CategoryAwarenessItem.order).all()
+    return jsonify([{
+        'id': i.id, 'tab': i.tab, 'test': i.test,
+        'purpose': i.purpose, 'significance': i.significance, 'order': i.order
+    } for i in items])
+
+
+
+@bp.route('/superadmin/categories/awareness/bulk-add/<int:category_id>', methods=['POST'])
+@login_required
+@superadmin_required
+def bulk_add_awareness_items(category_id):
+    ProductCategory.query.get_or_404(category_id)
+    data = request.get_json()
+    items = data.get('items', [])
+    try:
+        for i, item in enumerate(items, 1):
+            db.session.add(CategoryAwarenessItem(
+                category_id=category_id,
+                tab=item['tab'],
+                test=item['test'],
+                purpose=item.get('purpose', ''),
+                significance=item.get('significance', ''),
+                order=i
+            ))
+        db.session.commit()
+        return jsonify({'success': True, 'count': len(items)})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+    
+
+@bp.route('/superadmin/categories/reorder', methods=['POST'])
+@login_required
+@superadmin_required
+def reorder_categories():
+    """Save drag-to-rank order for categories."""
+    data = request.get_json()
+    order = data.get('order', [])   # [{"id": 3, "rank": 1}, {"id": 1, "rank": 2}, ...]
+    try:
+        for item in order:
+            cat = ProductCategory.query.get(item['id'])
+            if cat:
+                cat.rank = item['rank']
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+    
+
+@bp.route('/superadmin/categories/awareness/edit/<int:item_id>', methods=['POST'])
+@login_required
+@superadmin_required
+def edit_awareness_item(item_id):
+    item = CategoryAwarenessItem.query.get_or_404(item_id)
+    item.tab         = request.form.get('tab', item.tab)
+    item.test        = request.form.get('test', item.test).strip()
+    item.purpose     = request.form.get('purpose', item.purpose).strip()
+    item.significance = request.form.get('significance', item.significance).strip()
+    try:
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500

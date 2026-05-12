@@ -16,6 +16,19 @@
                 <input type="text" name="product_sku" value="{{ product.sku }}"
                        class="w-full border rounded-lg px-3 py-2">
             </div>
+
+            <div>
+    <label class="block text-sm font-medium text-gray-700">Product Category</label>
+    <select name="category_id" class="w-full border rounded-lg px-3 py-2 mt-1">
+        <option value="">-- No Category --</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if product.category_id == cat.id %}selected{% endif %}>
+            {{ cat.name }}
+        </option>
+        {% endfor %}
+    </select>
+    <p class="text-xs text-gray-400 mt-1">Assigns this product to a category for PDF intro text and awareness content.</p>
+</div>
             
             <div>
                 <label class="block text-sm font-medium text-gray-700">Available at Plants</label>
